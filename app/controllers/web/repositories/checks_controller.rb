@@ -6,6 +6,9 @@ class Web::Repositories::ChecksController < Web::ApplicationController
     @repository = Repository.find(params[:repository_id])
     authorize @repository
     @check = @repository.checks.find(params[:id])
+
+    @formatted_output = LogFormatter.format(@check.output, @repository.language) if @check.output.present?
+
     render :show
   end
 
