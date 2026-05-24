@@ -1,11 +1,11 @@
 # frozen_string_literal: true
 
-require 'open3'
 require 'fileutils'
-require 'json'
 
 class RepositoryCheckService
-  include RepositoryOperations
+  include CommandRunner
+  include LinterCommandBuilder
+  include OffenseCounter
 
   attr_reader :check, :repository
 
@@ -29,6 +29,34 @@ class RepositoryCheckService
 
   private
 
+  def clone_repository
+    return if Rails.env.test?
+
+    @repo_path = Rails.root.join('tmp', 'repositories', @repository.id.to_s, @check.id.to_s)
+    FileUtils.mkdir_p(@repo_path)
+
+    clone_url = @repository.clone_url
+    command = "git clone --depth 1 #{clone_url} #{@repo_path}"
+
+    _stdout, stderr, status = Open3.capture3(command)
+
+    unless status.success?
+      raise "Failed to clone repository: #{stderr}"
+    end
+
+    update_commit_sha
+  end
+
+  def update_commit_sha
+    sha_command = "git -C #{@repo_path} rev-parse --short HEAD"
+    sha_stdout, _sha_stderr = Open3.capture3(sha_command)
+    @check.update!(commit_id: sha_stdout.strip)
+  end
+
+  def cleanup
+    FileUtils.rm_rf(@repo_path) if @repo_path && Dir.exist?(@repo_path)
+  end
+
   def run_linter
     if Rails.env.test?
       @check.update!(
@@ -40,68 +68,16 @@ class RepositoryCheckService
       return
     end
 
-    command = build_linter_command
+    command = build_linter_command(@repo_path.to_s, @repository.language)
     output, exit_status = run_command(command)
 
     @check.update!(
       passed: exit_status.zero?,
       output: output,
-      offenses_count: count_offenses(output)
+      offenses_count: count_offenses(output, @repository.language)
     )
 
     CheckMailer.failure_report(@check.id).deliver_later unless @check.passed
-  end
-
-  def build_linter_command
-    path_to_repository = @repo_path.to_s
-    mapping = {
-      javascript: "npx eslint --format json --no-ignore #{path_to_repository} 2>&1",
-      ruby: "bundle exec rubocop #{path_to_repository} --format json --config #{Rails.root.join('.rubocop.yml')} 2>&1"
-    }
-
-    command = mapping[@repository.language.to_sym]
-    Rails.logger.debug { "Linter command: #{command}" }
-    command
-  end
-
-  def run_command(command)
-    stdout, stderr, status = Open3.capture3(command)
-    output = stdout + stderr
-    [output, status.exitstatus]
-  end
-
-  def count_offenses(output)
-    return 0 if output.blank? || output == 'Test passed'
-
-    parsed = parse_json(output)
-    return 0 unless parsed
-
-    case @repository.language.to_sym
-    when :javascript
-      count_eslint_offenses(parsed)
-    when :ruby
-      count_rubocop_offenses(parsed)
-    else
-      0
-    end
-  end
-
-  def parse_json(output)
-    JSON.parse(output)
-  rescue JSON::ParserError
-    nil
-  end
-
-  def count_eslint_offenses(parsed)
-    return 0 unless parsed.is_a?(Array)
-
-    parsed.sum { |file| file['errorCount'].to_i + file['warningCount'].to_i }
-  end
-
-  def count_rubocop_offenses(parsed)
-    return 0 unless parsed.is_a?(Hash)
-
-    parsed.dig('summary', 'offense_count') || 0
   end
 
   def handle_error(error)
