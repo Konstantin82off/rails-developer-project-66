@@ -2,9 +2,9 @@
 
 require 'open3'
 require 'fileutils'
+require 'json'
 
 class RepositoryCheckService
-  include OffenseCounter
   include RepositoryOperations
 
   attr_reader :check, :repository
@@ -40,27 +40,75 @@ class RepositoryCheckService
       return
     end
 
-    Rails.logger.info "=== run_linter: repo_path = #{@repo_path} ==="
-    linter_class = LinterFactory.for(@repository.language)
-    linter = linter_class.new
-    result = linter.run(@repo_path.to_s)
-
-    offenses_count = count_offenses(result[:output], @repository.language)
+    command = build_linter_command
+    output, exit_status = run_command(command)
 
     @check.update!(
-      passed: result[:passed],
-      output: result[:output],
-      offenses_count: offenses_count
+      passed: exit_status.zero?,
+      output: output,
+      offenses_count: count_offenses(output)
     )
 
     CheckMailer.failure_report(@check.id).deliver_later unless @check.passed
+  end
+
+  def build_linter_command
+    path_to_repository = @repo_path.to_s
+    mapping = {
+      javascript: "npx eslint --format json --no-ignore #{path_to_repository} 2>&1",
+      ruby: "bundle exec rubocop #{path_to_repository} --format json --config #{Rails.root.join('.rubocop.yml')} 2>&1"
+    }
+
+    command = mapping[@repository.language.to_sym]
+    Rails.logger.debug { "Linter command: #{command}" }
+    command
+  end
+
+  def run_command(command)
+    stdout, stderr, status = Open3.capture3(command)
+    output = stdout + stderr
+    [output, status.exitstatus]
+  end
+
+  def count_offenses(output)
+    return 0 if output.blank? || output == 'Test passed'
+
+    parsed = parse_json(output)
+    return 0 unless parsed
+
+    case @repository.language.to_sym
+    when :javascript
+      count_eslint_offenses(parsed)
+    when :ruby
+      count_rubocop_offenses(parsed)
+    else
+      0
+    end
+  end
+
+  def parse_json(output)
+    JSON.parse(output)
+  rescue JSON::ParserError
+    nil
+  end
+
+  def count_eslint_offenses(parsed)
+    return 0 unless parsed.is_a?(Array)
+
+    parsed.sum { |file| file['errorCount'].to_i + file['warningCount'].to_i }
+  end
+
+  def count_rubocop_offenses(parsed)
+    return 0 unless parsed.is_a?(Hash)
+
+    parsed.dig('summary', 'offense_count') || 0
   end
 
   def handle_error(error)
     @check.fail!
     @check.update!(
       passed: false,
-      output: error.message
+      output: { error: error.message }.to_json
     )
     Rails.logger.error "Check #{@check.id} failed: #{error.message}"
 
