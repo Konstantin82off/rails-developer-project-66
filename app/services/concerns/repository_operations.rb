@@ -20,7 +20,7 @@ module RepositoryOperations
   end
 
   def update_commit_sha
-    sha_command = "git -C #{@repo_path} rev-parse HEAD"
+    sha_command = "git -C #{@repo_path} rev-parse --short HEAD"
     sha_stdout, _sha_stderr = Open3.capture3(sha_command)
     @check.update!(commit_id: sha_stdout.strip)
   end

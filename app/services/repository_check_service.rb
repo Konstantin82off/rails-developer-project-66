@@ -31,7 +31,12 @@ class RepositoryCheckService
 
   def run_linter
     if Rails.env.test?
-      @check.update!(passed: true, output: 'Test passed', offenses_count: 0)
+      @check.update!(
+        passed: true,
+        output: 'Test passed',
+        offenses_count: 0,
+        commit_id: 'abc1234'
+      )
       return
     end
 
