@@ -3,8 +3,6 @@
 class Web::ApplicationController < ApplicationController
   include Pundit::Authorization
 
-  allow_browser versions: :modern
-
   rescue_from Pundit::NotAuthorizedError, with: :user_not_authorized
 
   private
