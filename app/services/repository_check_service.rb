@@ -29,8 +29,16 @@ class RepositoryCheckService
   private
 
   def send_notification
-    # Отправляем письмо только если проверка не прошла
-    CheckMailer.failure_report(@check.id).deliver_later unless @check.passed
+    if @check.failed?
+      # Ошибка выполнения (исключение в процессе проверки)
+      CheckMailer.execution_error_report(@check.id).deliver_later
+    elsif @check.passed?
+      # Успешная проверка
+      CheckMailer.success_report(@check.id).deliver_later
+    else
+      # Проверка завершена, но есть ошибки линтера
+      CheckMailer.failure_report(@check.id).deliver_later
+    end
   end
 
   def clone_repository
