@@ -18,13 +18,20 @@ class RepositoryCheckService
     clone_repository
     run_linter
     @check.complete!
+    send_notification
   rescue StandardError => e
     handle_error(e)
+    send_notification
   ensure
     cleanup
   end
 
   private
+
+  def send_notification
+    # Отправляем письмо только если проверка не прошла
+    CheckMailer.failure_report(@check.id).deliver_later unless @check.passed
+  end
 
   def clone_repository
     return if Rails.env.test?
@@ -73,8 +80,6 @@ class RepositoryCheckService
       output: output,
       offenses_count: LogFormatter.count_offenses(output, @repository.language)
     )
-
-    CheckMailer.failure_report(@check.id).deliver_later unless @check.passed
   end
 
   def build_linter_command(repo_path, language)
@@ -101,7 +106,5 @@ class RepositoryCheckService
       output: { error: error.message }.to_json
     )
     Rails.logger.error "Check #{@check.id} failed: #{error.message}"
-
-    CheckMailer.failure_report(@check.id).deliver_later
   end
 end
