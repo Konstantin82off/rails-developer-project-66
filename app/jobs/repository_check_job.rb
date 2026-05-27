@@ -9,7 +9,8 @@ class RepositoryCheckJob < ApplicationJob
     repository = check.repository
 
     if repository.clone_url.nil?
-      client = github_client(repository.user.token)
+      # Используем github_client из RepositoryService
+      client = RepositoryService.github_client(repository.user.token)
       github_repo = client.repository(repository.github_id)
 
       repository.update!(
@@ -23,12 +24,5 @@ class RepositoryCheckJob < ApplicationJob
 
     service = RepositoryCheckService.new(check_id)
     service.perform
-  end
-
-  private
-
-  def github_client(token)
-    client_class = ApplicationContainer[:github_client]
-    client_class.new(access_token: token, auto_paginate: true)
   end
 end
