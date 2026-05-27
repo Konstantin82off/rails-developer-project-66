@@ -21,15 +21,15 @@
               <tbody>
                 <% @repositories.each do |repo| %>
                   <tr>
-                    <td><%= link_to repo.name, repository_path(repo) %></dd>
-                    <td><%= repo.language %></dd>
+                    <td><%= link_to repo.name, repository_path(repo) %></td>
+                    <td><%= repo.language %></td>
                     <td>
                       <% if repo.checks.any? %>
                         <%= repo.checks.last.passed ? t(".true") : t(".false") %>
                       <% else %>
                         <%= t(".no_checks") %>
                       <% end %>
-                    </dd>
+                    </td>
                   </tr>
                 <% end %>
               </tbody>
