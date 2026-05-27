@@ -18,7 +18,7 @@ help:
 
 setup:
 	@echo "$(GREEN)Setting up the project...$(NC)"
-	bin/setup
+	bin/setup --skip-server
 	make prepare-env
 	bin/rails assets:precompile
 	@echo "$(GREEN)Setup complete!$(NC)"
