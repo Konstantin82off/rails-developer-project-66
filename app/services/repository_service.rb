@@ -17,8 +17,8 @@ class RepositoryService
     # Обновляем репозиторий данными из GitHub
     update_repository_from_github(repository, github_repo)
 
-    # Создаём проверку
-    check = repository.checks.create!(commit_id: 'pending', passed: false, aasm_state: 'created')
+    # Создаём проверку (aasm_state автоматически станет 'created' по умолчанию)
+    check = repository.checks.create!
     RepositoryCheckJob.perform_later(check.id)
   end
 
