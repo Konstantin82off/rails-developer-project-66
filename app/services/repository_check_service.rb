@@ -5,7 +5,6 @@ require 'fileutils'
 class RepositoryCheckService
   include CommandRunner
   include LinterCommandBuilder
-  include OffenseCounter
 
   attr_reader :check, :repository
 
@@ -74,7 +73,7 @@ class RepositoryCheckService
     @check.update!(
       passed: exit_status.zero?,
       output: output,
-      offenses_count: count_offenses(output, @repository.language)
+      offenses_count: LogFormatter.count_offenses(output, @repository.language)
     )
 
     CheckMailer.failure_report(@check.id).deliver_later unless @check.passed
