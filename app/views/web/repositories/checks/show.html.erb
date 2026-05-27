@@ -51,31 +51,33 @@
                     </dd>
                 </tr>
               </tbody>
-             </table>
+            </table>
           </div>
 
-          <% if @check.output.present? %>
+          <% if @check.output.present? && @offenses.present? %>
             <table class="table table-hover">
               <thead>
                 <tr>
                   <th><%= t(".message") %></th>
                   <th><%= t(".rule") %></th>
                   <th><%= t(".line_column") %></th>
-                 </tr>
+                </tr>
               </thead>
               <tbody>
-                <% parse_linter_output(@check, @check.output).each do |offense| %>
+                <% @offenses.each do |offense| %>
                   <tr>
                     <td style="white-space: normal;">
                       <%= link_to offense[:file].split('/').last, github_file_url(@repository.full_name, offense[:file]), target: "_blank" %><br>
                       <%= offense[:message] %>
-                    </td>
-                    <td style="white-space: normal;"><%= offense[:rule] %></td>
-                    <td style="white-space: normal;"><%= offense[:line_column] %></td>
-                   </tr>
+                    </dd>
+                    <td style="white-space: normal;"><%= offense[:rule] %></dd>
+                    <td style="white-space: normal;"><%= offense[:line_column] %></dd>
+                  </tr>
                 <% end %>
               </tbody>
             </table>
+          <% elsif @check.output.present? %>
+            <pre class="bg-light p-3 rounded"><%= @check.output %></pre>
           <% end %>
         </div>
       </div>
