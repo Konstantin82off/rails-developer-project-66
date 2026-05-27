@@ -25,12 +25,6 @@ class Web::AuthController < Web::ApplicationController
     redirect_to root_path, notice: t('auth.logout_success')
   end
 
-  def login_as_user
-    user = User.find(params[:user_id])
-    sign_in(user)
-    head :ok
-  end
-
   private
 
   def find_or_create_user(auth_hash)
