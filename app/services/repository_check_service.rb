@@ -1,7 +1,5 @@
 # frozen_string_literal: true
 
-require 'fileutils'
-
 class RepositoryCheckService
   def self.check(check)
     new(check.id).perform
@@ -49,7 +47,8 @@ class RepositoryCheckService
     return if Rails.env.test?
 
     @repo_path = Rails.root.join('tmp', 'repositories', @repository.id.to_s, @check.id.to_s)
-    FileUtils.mkdir_p(@repo_path)
+
+    bash_runner.execute("mkdir -p #{@repo_path}")
 
     clone_url = @repository.clone_url
     command = "git clone --depth 1 #{clone_url} #{@repo_path}"
@@ -70,7 +69,9 @@ class RepositoryCheckService
   end
 
   def cleanup
-    FileUtils.rm_rf(@repo_path) if @repo_path && Dir.exist?(@repo_path)
+    return unless @repo_path
+
+    bash_runner.execute("rm -rf #{@repo_path}")
   end
 
   def run_linter
