@@ -8,21 +8,8 @@ class RepositoryCheckJob < ApplicationJob
     check = Repository::Check.find(check_id)
     repository = check.repository
 
-    if repository.clone_url.nil?
-      # Используем github_client из RepositoryService
-      client = RepositoryService.github_client(repository.user.token)
-      github_repo = client.repository(repository.github_id)
+    RepositoryService.ensure_clone_url!(repository)
 
-      repository.update!(
-        name: github_repo.name,
-        full_name: github_repo.full_name,
-        language: github_repo.language.downcase,
-        clone_url: github_repo.clone_url,
-        ssh_url: github_repo.ssh_url
-      )
-    end
-
-    service = RepositoryCheckService.new(check_id)
-    service.perform
+    RepositoryCheckService.check(check)
   end
 end

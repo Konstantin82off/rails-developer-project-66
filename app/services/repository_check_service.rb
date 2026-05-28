@@ -4,6 +4,10 @@ require 'fileutils'
 require 'open3'
 
 class RepositoryCheckService
+  def self.check(check)
+    new(check.id).perform
+  end
+
   attr_reader :check, :repository
 
   def initialize(check_id)
