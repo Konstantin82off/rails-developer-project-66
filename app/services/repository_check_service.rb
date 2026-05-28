@@ -1,7 +1,6 @@
 # frozen_string_literal: true
 
 require 'fileutils'
-require 'open3'
 
 class RepositoryCheckService
   def self.check(check)
@@ -32,15 +31,16 @@ class RepositoryCheckService
 
   private
 
+  def bash_runner
+    ApplicationContainer[:bash_runner]
+  end
+
   def send_notification
     if @check.failed?
-      # Ошибка выполнения (исключение в процессе проверки)
       CheckMailer.execution_error_report(@check.id).deliver_later
     elsif @check.passed?
-      # Успешная проверка
       CheckMailer.success_report(@check.id).deliver_later
     else
-      # Проверка завершена, но есть ошибки линтера
       CheckMailer.failure_report(@check.id).deliver_later
     end
   end
@@ -54,10 +54,10 @@ class RepositoryCheckService
     clone_url = @repository.clone_url
     command = "git clone --depth 1 #{clone_url} #{@repo_path}"
 
-    _stdout, stderr, status = Open3.capture3(command)
+    output, exit_status = bash_runner.execute(command)
 
-    unless status.success?
-      raise "Failed to clone repository: #{stderr}"
+    unless exit_status.zero?
+      raise "Failed to clone repository: #{output}"
     end
 
     update_commit_sha
@@ -65,7 +65,7 @@ class RepositoryCheckService
 
   def update_commit_sha
     sha_command = "git -C #{@repo_path} rev-parse --short HEAD"
-    sha_stdout, _sha_stderr = Open3.capture3(sha_command)
+    sha_stdout, _exit_status = bash_runner.execute(sha_command)
     @check.update!(commit_id: sha_stdout.strip)
   end
 
@@ -106,9 +106,8 @@ class RepositoryCheckService
   end
 
   def run_command(command)
-    stdout, stderr, status = Open3.capture3(command)
-    output = stdout + stderr
-    [output, status.exitstatus]
+    output, exit_status = bash_runner.execute(command)
+    [output, exit_status]
   end
 
   def handle_error(error)
