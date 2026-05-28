@@ -5,13 +5,7 @@ require 'test_helper'
 class CheckMailerTest < ActionMailer::TestCase
   setup do
     @user = users(:one)
-    @repository = repositories(:without_checks)
-    @check = @repository.checks.create!(
-      commit_id: 'abc123',
-      aasm_state: 'finished',
-      passed: false,
-      output: 'Some errors found'
-    )
+    @check = repository_checks(:two)
   end
 
   test 'failure_report' do

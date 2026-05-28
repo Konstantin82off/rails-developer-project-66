@@ -44,16 +44,12 @@ class Web::RepositoriesControllerTest < ActionDispatch::IntegrationTest
     assert_equal 'javascript', repository.language
   end
 
-  test 'should not create unsupported language repository' do
-    post repositories_path, params: { repository: { github_id: '789' } }
+  test 'unsupported languages are filtered at selection stage' do
+    github_client = ApplicationContainer[:github_client].new
+    service = GithubRepositoryService.new(github_client)
+    repos = service.fetch_user_repositories
 
-    assert_response :redirect
-    assert_redirected_to repositories_path
-
-    perform_enqueued_jobs
-
-    repository = @user.repositories.find_by(github_id: 789)
-    assert_nil repository
+    assert_not(repos.any? { |r| r.id == 789 })
   end
 
   test 'should redirect to root if not logged in' do

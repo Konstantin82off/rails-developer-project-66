@@ -5,19 +5,10 @@ class RepositoryService
     client = github_client(repository.user.token)
     github_repo = client.repository(repository.github_id)
 
-    language = github_repo.language&.downcase
-
-    # Если язык не поддерживается - удаляем репозиторий
-    unless Repository::SUPPORTED_LANGUAGES.include?(language)
-      repository.destroy
-      Rails.logger.info "Repository #{repository.github_id} deleted: unsupported language #{language}"
-      return
-    end
-
     # Обновляем репозиторий данными из GitHub
     update_repository_from_github(repository, github_repo)
 
-    # Создаём проверку (aasm_state автоматически станет 'created' по умолчанию)
+    # Создаём проверку
     check = repository.checks.create!
     RepositoryCheckJob.perform_later(check.id)
   end

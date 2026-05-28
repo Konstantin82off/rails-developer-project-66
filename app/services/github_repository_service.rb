@@ -6,7 +6,9 @@ class GithubRepositoryService
   end
 
   def fetch_user_repositories(exclude_ids: [])
-    @client.repos.reject { |r| exclude_ids.include?(r.id) }
+    @client.repos
+           .reject { |r| exclude_ids.include?(r.id) }
+           .select { |r| Repository::SUPPORTED_LANGUAGES.include?(r.language&.downcase) }
   rescue StandardError => e
     Rails.logger.error "GitHub API error: #{e.message}"
     []
@@ -31,8 +33,7 @@ class GithubRepositoryService
   private
 
   def webhook_exists?(repo_full_name, webhook_url)
-    hooks = @client.hooks(repo_full_name)
-    hooks.any? { |hook| hook.config.url == webhook_url }
+    @client.hooks(repo_full_name).any? { |hook| hook.config.url == webhook_url }
   end
 
   def create_webhook(repo_full_name, webhook_url)
@@ -42,5 +43,9 @@ class GithubRepositoryService
       { url: webhook_url, content_type: 'json' },
       { events: ['push'], active: true }
     )
+    true
+  rescue StandardError => e
+    Rails.logger.error "Failed to create webhook: #{e.message}"
+    false
   end
 end
