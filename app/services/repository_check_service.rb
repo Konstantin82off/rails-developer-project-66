@@ -44,8 +44,6 @@ class RepositoryCheckService
   end
 
   def clone_repository
-    return if Rails.env.test?
-
     @repo_path = Rails.root.join('tmp', 'repositories', @repository.id.to_s, @check.id.to_s)
 
     bash_runner.execute("mkdir -p #{@repo_path}")
@@ -75,16 +73,6 @@ class RepositoryCheckService
   end
 
   def run_linter
-    if Rails.env.test?
-      @check.update!(
-        passed: true,
-        output: 'Test passed',
-        offenses_count: 0,
-        commit_id: 'abc1234'
-      )
-      return
-    end
-
     command = build_linter_command(@repo_path.to_s, @repository.language)
     output, exit_status = run_command(command)
 
